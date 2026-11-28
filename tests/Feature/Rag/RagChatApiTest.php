@@ -235,13 +235,53 @@ class RagChatApiTest extends TestCase
         $this->app->instance(VectorStoreInterface::class, $vectorStoreMock);
         $this->app->instance(LlmProviderInterface::class, $llmMock);
 
-        $response = $this->postJson('/api/rag/chat', [
-            'message' => 'Give me a pasta recipe',
+        // Neutral/ambiguous query respects client UI locale
+        $enResponse = $this->postJson('/api/rag/chat', [
+            'message' => 'xyzzy?',
             'locale' => 'en',
         ]);
+        $enResponse->assertStatus(200);
+        $enStream = $enResponse->streamedContent();
+        $this->assertStringContainsString('"locale":"en"', $enStream);
+        $this->assertStringContainsString(__('home.rag_out_of_scope_fallback', [], 'en'), $enStream);
+    }
 
-        $response->assertStatus(200);
-        $this->assertStringContainsString(__('home.rag_out_of_scope_fallback', [], 'en'), $response->streamedContent());
+    public function test_rag_chat_detects_english_even_with_spanish_ui_locale_and_proper_name_accents(): void
+    {
+        $embeddingMock = Mockery::mock(EmbeddingProviderInterface::class);
+        $vectorStoreMock = Mockery::mock(VectorStoreInterface::class);
+        $llmMock = Mockery::mock(LlmProviderInterface::class);
+
+        $embeddingMock->shouldReceive('embed')->once()->andReturn(array_fill(0, 1536, 0.05));
+        $vectorStoreMock->shouldReceive('query')->once()->andReturn([
+            new ScoredChunkDTO('flutter-1', 0.90, 'IntervalTimer Pro built with Flutter and Dart', ['document_title' => 'IntervalTimer', 'section' => 'Stack']),
+        ]);
+        $llmMock->shouldReceive('streamChat')
+            ->once()
+            ->with(Mockery::on(function (ChatPromptDTO $prompt): bool {
+                $system = $prompt->messages[0]->content ?? '';
+
+                return str_contains($system, 'CRITICAL LANGUAGE DIRECTIVE')
+                    && str_contains($system, 'ENGLISH');
+            }), Mockery::any())
+            ->andReturnUsing(function (ChatPromptDTO $prompt, callable $callback): string {
+                $callback('Yes, Moisés has built cross-platform mobile apps with Flutter.');
+
+                return 'Yes, Moisés has built cross-platform mobile apps with Flutter.';
+            });
+
+        $this->app->instance(EmbeddingProviderInterface::class, $embeddingMock);
+        $this->app->instance(VectorStoreInterface::class, $vectorStoreMock);
+        $this->app->instance(LlmProviderInterface::class, $llmMock);
+
+        $flutterResponse = $this->postJson('/api/rag/chat', [
+            'message' => 'Can Moisés build a mobile app with Flutter?',
+            'locale' => 'es',
+        ]);
+        $flutterResponse->assertStatus(200);
+        $flutterStream = $flutterResponse->streamedContent();
+        $this->assertStringContainsString('"locale":"en"', $flutterStream);
+        $this->assertStringContainsString('Yes, Moisés has built cross-platform mobile apps with Flutter.', $flutterStream);
     }
 
     public function test_rag_chat_contextualizes_follow_up_and_injects_no_context_guardrail_when_empty(): void

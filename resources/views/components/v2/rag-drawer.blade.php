@@ -107,12 +107,12 @@
                     @click="toggleVoice()"
                     class="h-8 px-2.5 border text-xs font-bold uppercase transition-all duration-150 flex items-center gap-1.5 cursor-pointer"
                     :class="voiceEnabled ? 'border-amber-500 bg-amber-500/20 text-amber-300' : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200'"
-                    :title="voiceEnabled ? 'Voz activada (Haga clic para silenciar)' : 'Voz desactivada (Haga clic para activar síntesis de voz)'"
+                    :title="voiceEnabled ? @js(__('home.rag_voice_on_title')) : @js(__('home.rag_voice_off_title'))"
                 >
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3z" />
                     </svg>
-                    <span class="text-[10px] hidden sm:inline" x-text="voiceEnabled ? 'VOZ: ON' : 'VOZ: OFF'"></span>
+                    <span class="text-[10px] hidden sm:inline" x-text="voiceEnabled ? @js(__('home.rag_voice_on_label')) : @js(__('home.rag_voice_off_label'))"></span>
                 </button>
 
                 {{-- Close Drawer Button --}}
@@ -120,7 +120,7 @@
                     type="button"
                     @click="closeDrawer()"
                     class="w-8 h-8 border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-amber-400 hover:border-amber-500 transition-colors flex items-center justify-center cursor-pointer"
-                    aria-label="Cerrar panel"
+                    aria-label="{{ __('home.rag_close_aria') }}"
                 >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -150,7 +150,7 @@
                     </div>
 
                     <div class="space-y-2">
-                        <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Preguntas sugeridas:</span>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{{ __('home.rag_suggested_questions') }}</span>
                         <div class="grid grid-cols-1 gap-2">
                             <button
                                 type="button"
@@ -200,13 +200,13 @@
                     >
                         {{-- Message Header Tag --}}
                         <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-500 border-b border-zinc-800/60 pb-1.5 mb-1.5">
-                            <span x-text="msg.role === 'user' ? 'USUARIO' : '{{ __('home.rag_assistant_label') }}'"></span>
+                            <span x-text="msg.role === 'user' ? @js(__('home.rag_user_label')) : @js(__('home.rag_assistant_label'))"></span>
                             <template x-if="msg.role === 'assistant' && msg.content">
                                 <button
                                     type="button"
-                                    @click="speak(msg.content)"
+                                    @click="speak(msg.content, msg.locale)"
                                     class="text-zinc-400 hover:text-amber-400 flex items-center gap-1 cursor-pointer"
-                                    title="Reproducir audio"
+                                    title="{{ __('home.rag_play_audio_title') }}"
                                 >
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
@@ -229,7 +229,7 @@
                                     <template x-for="src in msg.sources" :key="src.id">
                                         <span
                                             class="inline-flex items-center gap-1 px-1.5 py-0.5 bg-black/40 border border-zinc-800 text-[9px] text-zinc-400"
-                                            :title="'Similitud: ' + (src.score * 100).toFixed(1) + '%'"
+                                            :title="@js(__('home.rag_similarity_label')) + (src.score * 100).toFixed(1) + '%'"
                                         >
                                             <span class="text-amber-500 font-bold">#</span>
                                             <span x-text="src.title + ' (' + src.section + ')'"></span>
@@ -247,7 +247,7 @@
                 <div class="flex justify-start">
                     <div class="p-3 border border-zinc-800 bg-zinc-900/60 flex items-center gap-2 text-zinc-400 text-xs">
                         <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                        <span class="text-[11px] font-bold tracking-wider uppercase">Procesando consulta en Pinecone...</span>
+                        <span class="text-[11px] font-bold tracking-wider uppercase">{{ __('home.rag_processing_query') }}</span>
                     </div>
                 </div>
             </template>
@@ -268,7 +268,7 @@
                     @click="toggleMicrophone()"
                     class="h-10 w-10 border flex items-center justify-center transition-all cursor-pointer shrink-0"
                     :class="isListening ? 'border-red-500 bg-red-500/20 text-red-400 ring-2 ring-red-500/40' : 'border-zinc-800 bg-zinc-900 hover:border-amber-500 text-zinc-300 hover:text-amber-400'"
-                    :title="isListening ? 'Detener grabación' : 'Hablar por micrófono'"
+                    :title="isListening ? @js(__('home.rag_mic_stop_title')) : @js(__('home.rag_mic_start_title'))"
                 >
                     <template x-if="!isListening">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -483,7 +483,7 @@ document.addEventListener('alpine:init', () => {
 
         toggleMicrophone() {
             if (!this.recognition) {
-                alert('El reconocimiento de voz por micrófono no está soportado en este navegador.');
+                alert(@js(__('home.rag_speech_unsupported')));
                 return;
             }
 
@@ -502,7 +502,7 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        async speak(text) {
+        async speak(text, responseLocale = null) {
             if (this.currentAudio) {
                 this.currentAudio.pause();
                 this.currentAudio = null;
@@ -548,10 +548,11 @@ document.addEventListener('alpine:init', () => {
                 console.warn('Error during ElevenLabs synthesis/playback, using browser fallback:', err);
             }
 
-            // 2. Native Web Speech Synthesis Fallback
+            // 2. Native Web Speech Synthesis Fallback aligned to the actual response locale
             if ('speechSynthesis' in window) {
                 const utterance = new SpeechSynthesisUtterance(cleanText);
-                utterance.lang = document.documentElement.lang === 'en' ? 'en-US' : 'es-ES';
+                const activeLocale = responseLocale || document.documentElement.lang || 'es';
+                utterance.lang = activeLocale === 'en' ? 'en-US' : 'es-ES';
                 utterance.rate = 1.05;
                 window.speechSynthesis.speak(utterance);
             }
@@ -588,7 +589,8 @@ document.addEventListener('alpine:init', () => {
             this.messages.push({
                 role: 'assistant',
                 content: '',
-                sources: []
+                sources: [],
+                locale: document.documentElement.lang || 'es'
             });
 
             try {
@@ -608,7 +610,7 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (!response.ok) {
-                    throw new Error('Error al conectar con el motor RAG (HTTP ' + response.status + ')');
+                    throw new Error(@js(__('home.rag_connect_error')) + response.status + ')');
                 }
 
                 const reader = response.body.getReader();
@@ -634,6 +636,9 @@ document.addEventListener('alpine:init', () => {
                                 const parsed = JSON.parse(rawData);
                                 if (currentEvent === 'context' && parsed.sources) {
                                     this.messages[assistantIndex].sources = parsed.sources;
+                                    if (parsed.locale) {
+                                        this.messages[assistantIndex].locale = parsed.locale;
+                                    }
                                 } else if (currentEvent === 'token' && parsed.token !== undefined) {
                                     this.messages[assistantIndex].content += parsed.token;
                                     this.scrollToBottom();
@@ -647,12 +652,12 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
 
-                // If voice is enabled, speak the completed answer
+                // If voice is enabled, speak the completed answer in its resolved language
                 if (this.voiceEnabled && this.messages[assistantIndex].content) {
-                    this.speak(this.messages[assistantIndex].content);
+                    this.speak(this.messages[assistantIndex].content, this.messages[assistantIndex].locale);
                 }
             } catch (error) {
-                this.messages[assistantIndex].content = 'Ocurrió un error al procesar tu consulta: ' + error.message;
+                this.messages[assistantIndex].content = @js(__('home.rag_process_error')) + error.message;
             } finally {
                 this.isLoading = false;
                 this.scrollToBottom();
