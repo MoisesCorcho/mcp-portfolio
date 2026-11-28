@@ -57,6 +57,7 @@ final class ChatController extends Controller
                 return $this->streamStaticResponse(
                     sources: $cached['sources'],
                     answer: $cached['answer'],
+                    locale: $locale,
                     onComplete: function () use ($sessionHash, $userMessage, $cached, $startedAt): void {
                         ($this->recordLog)(new RagInteractionLogDTO(
                             sessionHash: $sessionHash,
@@ -77,7 +78,7 @@ final class ChatController extends Controller
 
         $searchQuery = $isFirstTurn
             ? $userMessage
-            : ($this->contextualizeQuery)($userMessage, $history);
+            : ($this->contextualizeQuery)($userMessage, $history, $locale);
 
         $contextChunks = ($this->retrieveContext)(
             userQuery: $searchQuery,
@@ -95,6 +96,7 @@ final class ChatController extends Controller
             return $this->streamStaticResponse(
                 sources: [],
                 answer: $fallbackAnswer,
+                locale: $locale,
                 onComplete: function () use ($sessionHash, $userMessage, $fallbackAnswer, $startedAt): void {
                     ($this->recordLog)(new RagInteractionLogDTO(
                         sessionHash: $sessionHash,
@@ -112,7 +114,7 @@ final class ChatController extends Controller
             );
         }
 
-        $prompt = $this->buildPrompt($userMessage, $history, $contextChunks);
+        $prompt = $this->buildPrompt($userMessage, $history, $contextChunks, $locale);
 
         return new StreamedResponse(function () use (
             $prompt,
@@ -124,7 +126,7 @@ final class ChatController extends Controller
             $topScore,
             $startedAt
         ): void {
-            $this->emitSseEvent('context', ['sources' => $sources]);
+            $this->emitSseEvent('context', ['sources' => $sources, 'locale' => $locale]);
             $fullContent = '';
 
             try {
@@ -172,10 +174,10 @@ final class ChatController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $sources
      */
-    private function streamStaticResponse(array $sources, string $answer, callable $onComplete): StreamedResponse
+    private function streamStaticResponse(array $sources, string $answer, string $locale, callable $onComplete): StreamedResponse
     {
-        return new StreamedResponse(function () use ($sources, $answer, $onComplete): void {
-            $this->emitSseEvent('context', ['sources' => $sources]);
+        return new StreamedResponse(function () use ($sources, $answer, $locale, $onComplete): void {
+            $this->emitSseEvent('context', ['sources' => $sources, 'locale' => $locale]);
             $this->emitSseEvent('token', ['token' => $answer]);
             $this->emitSseEvent('done', ['done' => true]);
             $onComplete();
@@ -186,10 +188,10 @@ final class ChatController extends Controller
      * @param  array<int, array{role: string, content: string}>  $history
      * @param  array<int, ScoredChunkDTO>  $contextChunks
      */
-    private function buildPrompt(string $userMessage, array $history, array $contextChunks): ChatPromptDTO
+    private function buildPrompt(string $userMessage, array $history, array $contextChunks, string $locale): ChatPromptDTO
     {
         $messages = [
-            new ChatMessageDTO(MessageRoleEnum::System, $this->systemPromptService->getSystemPrompt()),
+            new ChatMessageDTO(MessageRoleEnum::System, $this->systemPromptService->getSystemPrompt($locale)),
         ];
 
         if ($contextChunks === [] && $history !== []) {
@@ -260,18 +262,45 @@ final class ChatController extends Controller
 
     private function resolveLocale(Request $request, string $userMessage): string
     {
+        $detected = $this->detectMessageLocale($userMessage);
+        if ($detected !== null) {
+            return $detected;
+        }
+
         $requested = $request->input('locale');
         if (is_string($requested) && in_array($requested, ['es', 'en'], true)) {
             return $requested;
         }
 
-        if (preg_match('/[¿¡áéíóúñÁÉÍÓÚÑ]|\b(el|la|los|las|un|una|unos|unas|de|del|en|con|por|para|que|qué|como|cómo|cual|cuál|cuales|cuáles|dame|dime|tienes|tiene|sabe|sabes|puedes|puede|sobre|hola|proyecto|proyectos|receta|codigo|código|prueba|hacer|lista|listame|tecnologia|tecnologias|pasatiempos|peliculas)\b/iu', $userMessage) === 1) {
+        $appLocale = app()->getLocale();
+
+        return in_array($appLocale, ['es', 'en'], true) ? $appLocale : 'es';
+    }
+
+    private function detectMessageLocale(string $userMessage): ?string
+    {
+        // Strip proper names that carry Spanish diacritics (e.g. "Moisés") before inspecting language cues
+        $normalized = (string) preg_replace('/\bmois[eé]s\b|\bp[eé]rez\b|\bcorcho\b/iu', '', $userMessage);
+
+        $esMatches = (int) preg_match_all(
+            '/[¿¡áéíóúñÁÉÍÓÚÑ]|\b(el|la|los|las|un|una|unos|unas|de|del|en|con|por|para|que|qué|como|cómo|cual|cuál|cuales|cuáles|dame|dime|tienes|tiene|sabe|sabes|puedes|puede|sobre|hola|proyecto|proyectos|receta|codigo|código|prueba|hacer|lista|listame|tecnologia|tecnologias|pasatiempos|peliculas|experiencia|trabaja|trabajo)\b/iu',
+            $normalized
+        );
+
+        $enMatches = (int) preg_match_all(
+            '/\b(the|is|are|was|were|can|could|would|should|does|did|do|what|which|who|where|when|why|how|tell|list|show|give|explain|about|with|for|from|build|built|create|mobile|app|projects|experience|skills|hobbies|stack|please|hello|hi)\b/iu',
+            $normalized
+        );
+
+        if ($esMatches > $enMatches) {
             return 'es';
         }
 
-        $appLocale = app()->getLocale();
+        if ($enMatches > $esMatches) {
+            return 'en';
+        }
 
-        return in_array($appLocale, ['es', 'en'], true) ? $appLocale : 'en';
+        return null;
     }
 
     private function resolveSessionHash(Request $request): string

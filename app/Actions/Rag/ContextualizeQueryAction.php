@@ -21,12 +21,14 @@ final class ContextualizeQueryAction
      *
      * @param  array<int, array{role: string, content: string}>  $history
      */
-    public function __invoke(string $userMessage, array $history): string
+    public function __invoke(string $userMessage, array $history, string $locale = 'es'): string
     {
         $cleanMessage = trim($userMessage);
         if ($cleanMessage === '' || $history === []) {
             return $cleanMessage;
         }
+
+        $targetLanguage = $locale === 'en' ? 'ENGLISH' : 'SPANISH';
 
         $messages = [
             new ChatMessageDTO(
@@ -34,7 +36,7 @@ final class ContextualizeQueryAction
                 'Rewrite the latest user message into a standalone search query about Moisés Corcho (his portfolio, projects, tech stack, experience, soft skills, or documented interests). '
                 .'Use conversation history ONLY to resolve pronouns or missing context (e.g. "what about PHP?" -> "Does Moisés Corcho know PHP and what projects has he built with PHP?"). '
                 .'If the latest message switches to a completely new topic, keep ONLY the new topic and do NOT carry over unrelated prior topics. '
-                .'Return ONLY the rewritten search query in the same language as the latest message, with no quotes or extra explanation.'
+                ."Return ONLY the rewritten search query in {$targetLanguage}, with no quotes or extra explanation."
             ),
         ];
 

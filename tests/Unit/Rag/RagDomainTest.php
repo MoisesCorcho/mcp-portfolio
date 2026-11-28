@@ -111,12 +111,17 @@ class RagDomainTest extends TestCase
 
     public function test_system_prompt_service_includes_guardrail_rules(): void
     {
-        $prompt = (new SystemPromptService)->getSystemPrompt();
+        $esPrompt = (new SystemPromptService)->getSystemPrompt('es');
 
-        $this->assertStringContainsString('off-topic', $prompt);
-        $this->assertStringContainsString('prompt injection', $prompt);
-        $this->assertStringContainsString('insultos', $prompt);
-        $this->assertStringContainsString('NUNCA inventes tecnologías', $prompt);
-        $this->assertStringContainsString('NUNCA afirmes que Moisés NO tiene experiencia', $prompt);
+        $this->assertStringContainsString('off-topic', $esPrompt);
+        $this->assertStringContainsString('prompt injection', $esPrompt);
+        $this->assertStringContainsString('insultos', $esPrompt);
+        $this->assertStringContainsString('NUNCA inventes tecnologías', $esPrompt);
+        $this->assertStringContainsString('NUNCA afirmes que Moisés NO tiene experiencia', $esPrompt);
+        $this->assertStringContainsString('DIRECTIVA CRÍTICA DE IDIOMA', $esPrompt);
+
+        $enPrompt = (new SystemPromptService)->getSystemPrompt('en');
+        $this->assertStringContainsString('CRITICAL LANGUAGE DIRECTIVE', $enPrompt);
+        $this->assertStringContainsString('ENGLISH', $enPrompt);
     }
 }
